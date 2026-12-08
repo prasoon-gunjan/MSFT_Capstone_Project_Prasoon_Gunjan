@@ -1,0 +1,21 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ArrowRight, Check, Clock3, MapPin, Package, PackageCheck, ShoppingBag, Truck } from 'lucide-react';
+import { API } from '../App';
+
+const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(value);
+const stages=[{key:'Placed',label:'Order placed',desc:'We’ve received your order.',icon:ShoppingBag},{key:'Processing',label:'Picking & packing',desc:'Your items are being prepared.',icon:Package},{key:'Out for delivery',label:'On the way',desc:'Your rider is heading to you.',icon:Truck},{key:'Delivered',label:'Delivered',desc:'Order delivered. Enjoy!',icon:PackageCheck}];
+export default function OrderConfirmation({ session }) {
+  const {orderId}=useParams();const location=useLocation();const [order,setOrder]=useState(location.state?.order||null);const [error,setError]=useState('');
+  useEffect(()=>{let active=true;const load=()=>fetch(`${API}/orders/${orderId}`,{headers:{Authorization:`Bearer ${session.token}`}}).then(r=>r.ok?r.json():Promise.reject(new Error('Could not load order details.'))).then(d=>{if(active)setOrder(d.order);}).catch(e=>{if(active)setError(e.message);});if(!order)load();const timer=setInterval(load,10000);return()=>{active=false;clearInterval(timer);};},[orderId,session.token]);
+  const current=stages.findIndex(s=>s.key===order?.status);
+  if(!order)return <div className="page-container"><div className="loading-state">{error||'Loading your order…'}</div></div>;
+  const fulfilment=order.fulfilment||{};
+  return <div className="page-container confirmation-page"><div className="success-banner"><div className="success-check"><Check size={28}/></div><span className="eyebrow">THANK YOU FOR YOUR ORDER</span><h1>Your order is in good hands.</h1><p>We’re getting your essentials ready. Sit back, we’ll take it from here.</p><div className="order-id-chip">ORDER #{String(order._id).slice(-8).toUpperCase()}</div></div>
+    <div className="tracking-layout"><section className="tracking-card"><div className="card-title-row"><div><span className="eyebrow">LIVE ORDER STATUS</span><h2>Order journey</h2></div><span className="status-pill">{order.status}</span></div><div className="tracking-timeline">{stages.map((stage,index)=>{const Icon=stage.icon;const done=index<=current;return <div className={`timeline-step ${done?'done':''} ${index===current?'current':''}`} key={stage.key}><div className="timeline-icon"><Icon size={18}/></div><div className="timeline-copy"><strong>{stage.label}</strong><span>{stage.desc}</span></div>{done&&<Check className="timeline-check" size={17}/>}</div>;})}</div>
+      <div className="eta-panel"><div className="eta-icon"><Clock3 size={22}/></div><div><span>ESTIMATED DELIVERY</span><strong>{order.deliveryMinutes ? `About ${order.deliveryMinutes} minutes` : 'Being calculated'}</strong><small>Simulation estimate based on distance and item quantity</small></div></div>
+      {fulfilment.warehouse&&<div className="route-details"><div><span className="route-dot warehouse-dot"></span><div><small>FULFILMENT WAREHOUSE</small><strong>{fulfilment.warehouse.name}</strong></div></div><div><span className="route-dot hotspot-dot"></span><div><small>NEAREST RIDER HOTSPOT</small><strong>{fulfilment.hotspot?.name||'Assigned'}</strong></div></div><div className="route-distance"><MapPin size={15}/> {fulfilment.distances?.total ?? '—'} coordinate units</div></div>}
+    </section><aside className="tracking-card purchased-card"><span className="eyebrow">YOUR BASKET</span><h2>Items ordered</h2>{order.items.map((item,index)=><div className="purchased-item" key={item.product||index}><img src={item.image} alt={item.name}/><div><strong>{item.name}</strong><small>Qty: {item.quantity}</small></div><b>{money(item.price*item.quantity)}</b></div>)}<div className="purchased-total"><span>Total paid</span><strong>{money(order.totalAmount)}</strong></div><p className="muted tiny">Placed {new Date(order.createdAt).toLocaleString()}</p></aside></div>
+    <div className="confirmation-actions"><Link className="primary-button" to="/">Back to shopping <ArrowRight size={17}/></Link><span>Order status refreshes automatically every 10 seconds.</span></div>
+  </div>;
+}

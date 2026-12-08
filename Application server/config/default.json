@@ -1,0 +1,6 @@
+{
+  "your-gemini-Api-Key": "",
+  "mongoURI": "mongodb://127.0.0.1:27017/quick_commerce",
+  "jwtSecret": "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET_BEFORE_DEPLOYMENT",
+  "port": 5000
+}
